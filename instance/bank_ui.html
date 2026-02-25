@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Bank App</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background: #f4f4f4; }
+        .container { max-width: 400px; margin: auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 8px #ccc; }
+        h2 { text-align: center; }
+        form { margin-bottom: 20px; }
+        input, button { width: 100%; padding: 10px; margin: 8px 0; border-radius: 4px; border: 1px solid #ccc; }
+        button { background: #007bff; color: #fff; border: none; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .hidden { display: none; }
+        .message { color: green; text-align: center; }
+        .error { color: red; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Python Bank App</h2>
+        <div id="auth-section">
+            <form id="register-form">
+                <h3>Register</h3>
+                <input type="text" id="reg-username" placeholder="Username" required>
+                <input type="password" id="reg-password" placeholder="Password" required>
+                <button type="submit">Register</button>
+                <div class="message" id="register-message"></div>
+                <div class="error" id="register-error"></div>
+            </form>
+            <form id="login-form">
+                <h3>Login</h3>
+                <input type="text" id="login-username" placeholder="Username" required>
+                <input type="password" id="login-password" placeholder="Password" required>
+                <button type="submit">Login</button>
+                <div class="message" id="login-message"></div>
+                <div class="error" id="login-error"></div>
+            </form>
+        </div>
+        <div id="bank-section" class="hidden">
+            <h3>Bank Actions</h3>
+            <form id="deposit-form">
+                <input type="number" id="deposit-amount" placeholder="Deposit Amount" min="0" step="0.01" required>
+                <button type="submit">Deposit</button>
+            </form>
+            <form id="withdraw-form">
+                <input type="number" id="withdraw-amount" placeholder="Withdraw Amount" min="0" step="0.01" required>
+                <button type="submit">Withdraw</button>
+            </form>
+            <button id="check-balance">Check Balance</button>
+            <div class="message" id="bank-message"></div>
+            <div class="error" id="bank-error"></div>
+            <div id="balance-display"></div>
+            <button id="logout">Logout</button>
+        </div>
+    </div>
+    <script>
+        const apiBase = "http://127.0.0.1:5000";
+        let accessToken = null;
+
+        // Register
+        document.getElementById('register-form').onsubmit = async function(e) {
+            e.preventDefault();
+            const username = document.getElementById('reg-username').value;
+            const password = document.getElementById('reg-password').value;
+            const res = await fetch(apiBase + '/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            document.getElementById('register-message').textContent = res.ok ? data.message : '';
+            document.getElementById('register-error').textContent = res.ok ? '' : data.message;
+        };
+
+        // Login
+        document.getElementById('login-form').onsubmit = async function(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+            const res = await fetch(apiBase + '/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            if (res.ok && data.access_token) {
+                accessToken = data.access_token;
+                document.getElementById('auth-section').classList.add('hidden');
+                document.getElementById('bank-section').classList.remove('hidden');
+                document.getElementById('login-message').textContent = '';
+                document.getElementById('login-error').textContent = '';
+            } else {
+                document.getElementById('login-message').textContent = '';
+                document.getElementById('login-error').textContent = data.message;
+            }
+        };
+
+
+        // Deposit
+        document.getElementById('deposit-form').onsubmit = async function(e) {
+            e.preventDefault();
+            const amount = parseFloat(document.getElementById('deposit-amount').value);
+            try {
+                const res = await fetch(apiBase + '/deposit', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + accessToken
+                    },
+                    body: JSON.stringify({ amount })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    document.getElementById('bank-message').textContent = data.message + ' New balance: ' + data.balance;
+                    document.getElementById('bank-error').textContent = '';
+                } else {
+                    document.getElementById('bank-message').textContent = '';
+                    document.getElementById('bank-error').textContent = data.message || JSON.stringify(data);
+                    console.error('Deposit error:', data);
+                }
+            } catch (err) {
+                document.getElementById('bank-message').textContent = '';
+                document.getElementById('bank-error').textContent = 'Network or server error.';
+                console.error('Deposit network error:', err);
+            }
+        };
+
+
+        // Withdraw
+        document.getElementById('withdraw-form').onsubmit = async function(e) {
+            e.preventDefault();
+            const amount = parseFloat(document.getElementById('withdraw-amount').value);
+            try {
+                const res = await fetch(apiBase + '/withdraw', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + accessToken
+                    },
+                    body: JSON.stringify({ amount })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    document.getElementById('bank-message').textContent = data.message + ' New balance: ' + data.balance;
+                    document.getElementById('bank-error').textContent = '';
+                } else {
+                    document.getElementById('bank-message').textContent = '';
+                    document.getElementById('bank-error').textContent = data.message || JSON.stringify(data);
+                    console.error('Withdraw error:', data);
+                }
+            } catch (err) {
+                document.getElementById('bank-message').textContent = '';
+                document.getElementById('bank-error').textContent = 'Network or server error.';
+                console.error('Withdraw network error:', err);
+            }
+        };
+
+
+        // Check Balance
+        document.getElementById('check-balance').onclick = async function() {
+            try {
+                const res = await fetch(apiBase + '/balance', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': 'Bearer ' + accessToken
+                    }
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    document.getElementById('balance-display').textContent = 'Current Balance: ' + data.balance;
+                    document.getElementById('bank-error').textContent = '';
+                } else {
+                    document.getElementById('balance-display').textContent = '';
+                    document.getElementById('bank-error').textContent = data.message || JSON.stringify(data);
+                    console.error('Balance error:', data);
+                }
+            } catch (err) {
+                document.getElementById('balance-display').textContent = '';
+                document.getElementById('bank-error').textContent = 'Network or server error.';
+                console.error('Balance network error:', err);
+            }
+        };
+
+        // Logout
+        document.getElementById('logout').onclick = function() {
+            accessToken = null;
+            document.getElementById('auth-section').classList.remove('hidden');
+            document.getElementById('bank-section').classList.add('hidden');
+            document.getElementById('bank-message').textContent = '';
+            document.getElementById('bank-error').textContent = '';
+            document.getElementById('balance-display').textContent = '';
+        };
+    </script>
+</body>
+</html>
